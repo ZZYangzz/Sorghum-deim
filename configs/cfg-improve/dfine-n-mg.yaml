@@ -1,0 +1,37 @@
+backbone:
+  # [from, module, args]
+  - [-1, ConvNormLayer_fuse, [16, 3, 2]] # 0-P1/2
+  - [-1, ConvNormLayer_fuse, [32, 3, 2]] # 1-P2/4
+  - [-1, C2f_Block, [32,  {'module':EfficientViMBlock_CGLU}, 1]] # 2-P2/4
+  - [-1, ConvNormLayer_fuse, [64, 3, 2]] # 3-P3/8
+  - [-1, C2f_Block, [64, {'module':EfficientViMBlock_CGLU}, 1]] # 4-P3/8
+  - [-1, ConvNormLayer_fuse, [128, 3, 2]] # 5-P4/16
+  - [-1, C2f_Block, [128, {'module':EfficientViMBlock_CGLU}, 2]] # 6-P4/16
+  - [-1, ConvNormLayer_fuse, [256, 3, 2]] # 7-P5/32
+  - [-1, C2f_Block, [256, {'module':EfficientViMBlock_CGLU}, 2]] # 8-P5/32
+encoder:
+  - [4, ConvNormLayer_fuse, [128, 1, 1]] # 9-P3/8
+  - [6, ConvNormLayer_fuse, [128, 1, 1]] # 10-P4/16
+  - [8, ConvNormLayer_fuse, [128, 1, 1]] # 11-P5/32
+
+  - [-1, TransformerEncoderBlock, [8, 256, 0.1, "relu", 10000, False]] # 12-P5/32
+
+  - [[12, 10, 9], FocusFeature, [[3, 5, 7, 9]]] # 13-P4/16
+  - [-1, ConvNormLayer_fuse, [128, 3, 2]] # 14-P5/32
+  - [13, nn.Upsample, [None, 2, "nearest"]] # 15-P3/8
+
+  - [[14, 12], MFM, [128]] # 16-P5/32
+  - [-1, RGCSPELAN, [128]] # 17-P5/32
+
+  - [[15, 9], MFM, [128]] # 18-P3/8
+  - [-1, RGCSPELAN, [128]] # 19-P3/8
+
+  - [[17, 13, 19], FocusFeature, [[3, 5, 7, 9]]] # 20-P4/16
+  - [-1, ConvNormLayer_fuse, [128, 3, 2]] # 21-P5/32
+  - [20, nn.Upsample, [None, 2, "nearest"]] # 22-P3/8
+
+  - [[21, 17], MFM, [128]] # 23-P5/32
+  - [-1, RGCSPELAN, [128]] # 24-P5/32
+
+decoder:
+  - [[20, 24], DFINETransformer, {"feat_strides":[16, 32], "hidden_dim": 128, "num_levels": 2, "num_layers": 3, "num_points": [6, 6], "dim_feedforward": 512}]
